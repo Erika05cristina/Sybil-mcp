@@ -1,0 +1,7 @@
+{
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.28.0",
+    "@notionhq/client": "^5.15.0",
+    "dotenv": "^17.3.1"
+  }
+}
