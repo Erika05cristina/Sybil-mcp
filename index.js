@@ -75,7 +75,8 @@ function callNotion(notionPath, body) {
 async function runSybilIntelligence() {
     if (isProcessing) return '⏳ Ya hay un ciclo en proceso, intenta en unos segundos.';
     isProcessing = true;
-    const foundAlerts = [];
+    const foundAlerts = [];      // Newly created alerts this cycle
+    const allActiveRisks = [];   // ALL currently active risks (new + already known)
 
     try {
         const engId = process.env.ID_ENGINEERING.trim();
@@ -110,8 +111,12 @@ async function runSybilIntelligence() {
                 const alertUniqueName = `Risk: ${campName}`;
 
                 if (launchDate <= dueDate) {
+                    const riskInfo = { name: alertUniqueName, task: taskName, budget };
+                    allActiveRisks.push(riskInfo); // Always track as an active risk
+
+                    // Skip CREATING a new alert if already known
                     if (alertedInThisSession.has(alertUniqueName)) {
-                        console.error(`⏭️ Alerta ya conocida (disco): ${alertUniqueName}`);
+                        console.error(`⏭️ Already known (disk): ${alertUniqueName}`);
                         continue;
                     }
 
@@ -124,21 +129,22 @@ async function runSybilIntelligence() {
                             alreadyInNotion = true;
                         }
                     } catch (filterErr) {
-                        console.error('⚠️ Filter query falló, usando solo disco:', filterErr.message);
+                        console.error('⚠️ Filter query failed, using disk only:', filterErr.message);
                     }
 
                     if (alreadyInNotion) {
                         alertedInThisSession.add(alertUniqueName);
                         saveAlerts();
-                        console.error(`⏭️ Alerta ya existe en Notion: ${alertUniqueName}`);
+                        console.error(`⏭️ Already in Notion: ${alertUniqueName}`);
                         continue;
                     }
 
+                    // New risk — create alert in Notion
                     alertedInThisSession.add(alertUniqueName);
                     saveAlerts();
-                    foundAlerts.push({ name: alertUniqueName, task: taskName, budget });
+                    foundAlerts.push(riskInfo);
 
-                    console.error(`🚨 Creando alerta nueva: ${alertUniqueName}`);
+                    console.error(`🚨 New alert: ${alertUniqueName}`);
 
                     await callNotion('comments', {
                         parent: { page_id: task.id },
@@ -158,11 +164,24 @@ async function runSybilIntelligence() {
         }
         isProcessing = false;
 
-        if (foundAlerts.length === 0) {
-            return '✅ Sin riesgos nuevos detectados. Todo bajo control.';
+        // Build summary for Claude — report ALL active risks, not just new ones
+        if (allActiveRisks.length === 0) {
+            return '✅ No financial risks detected. All engineering tasks are on track — no delays colliding with active campaigns.';
         }
-        const lines = foundAlerts.map(a => `• ${a.name} | Tarea en riesgo: "${a.task}" | Impacto estimado: $${a.budget}`);
-        return `⚠️ Se detectaron ${foundAlerts.length} riesgo(s) nuevo(s):\n${lines.join('\n')}`;
+
+        const lines = allActiveRisks.map(a => {
+            const isNew = foundAlerts.some(f => f.name === a.name);
+            const tag = isNew ? '🆕 NEW' : '⚠️ ONGOING';
+            return `${tag} | ${a.name} | At-risk task: "${a.task}" | Estimated impact: $${a.budget}/day`;
+        });
+
+        const newCount = foundAlerts.length;
+        const ongoingCount = allActiveRisks.length - newCount;
+        const summary = [];
+        if (newCount > 0) summary.push(`${newCount} new alert(s) created in Notion`);
+        if (ongoingCount > 0) summary.push(`${ongoingCount} ongoing risk(s) already on record`);
+
+        return `⚠️ ${allActiveRisks.length} active financial risk(s) detected (${summary.join(', ')}):\n\n${lines.join('\n')}`;
 
     } catch (e) {
         isProcessing = false;

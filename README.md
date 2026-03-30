@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="logo.png" alt="Sybil MCP — Notion Risk Intelligence Server" width="400"/>
+</p>
+
 # 🧠 Sybil MCP — Notion Risk Intelligence Server
 
 Sybil is an MCP (Model Context Protocol) server that monitors your Notion databases in real time and detects financial risks: when an Engineering task is delayed and overlaps with a Marketing campaign launch, Sybil automatically creates an alert in your Notion Alert Center.
