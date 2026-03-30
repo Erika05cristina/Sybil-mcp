@@ -1,2 +1,5 @@
 .env
 node_modules
+# Auto-generated runtime files 
+.sybil-alerts.json
+.sybil-lock
